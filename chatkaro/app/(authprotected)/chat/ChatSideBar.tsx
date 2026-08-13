@@ -14,7 +14,8 @@ import { changeLogin } from "@/lib/user/userSlice";
 export default function TerminalSidebar() {
   const [search, setSearch] = useState("");
   const endpoint = useSelector((state: RootState) => state.api)
-  const [isPending, startTransition] = useTransition()
+  // const [isPending, startTransition] = useTransition()
+  const [isPending, setIsPending] = useState(false)
   const pathname = usePathname()
   // // Generating 25 Fake Friends
   // const friends = Array.from({ length: 25 }, (_, i) => `node_serv_${i + 100}.sh`);
@@ -33,18 +34,20 @@ export default function TerminalSidebar() {
 
   // fetching friends
   useEffect(() => {
+    setIsPending(true)
     socket.on("updated-friends", ({ updatedList, peers }) => {
-      console.log(updatedList, peers, "event listener")
+      // console.log(updatedList, peers, "event listener")
       setUserFriends(updatedList)
       setPeers(peers)
-    })
-    startTransition(async () => {
+    });
+    (async () => {
       const friendsList = await axios.get(`${endpoint}/chat/get-friends`, { withCredentials: true })
       const peersList = await axios.get(`${endpoint}/chat/suggested-list`, { withCredentials: true })
       setUserFriends(friendsList.data.friendsList)
       setPeers(peersList.data.suggestedList)
       // socket.on("get friends list", ({}))
-    })
+      setIsPending(false)
+    })()
   }, [])
 
 

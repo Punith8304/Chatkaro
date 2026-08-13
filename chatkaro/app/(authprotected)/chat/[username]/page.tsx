@@ -31,6 +31,8 @@ export default function ChatArea({ params }: { params: Promise<{ username: strin
   const messageRef = useRef<HTMLInputElement>(null)
   const [messages, setMessages] = useState<messagesType[]>([])
   const { username } = use(params)
+  const container = useRef<HTMLDivElement>(null)
+  const [scrollToggle, setScrollToggle] = useState<boolean>(false)
   // const [isLoadingPrevious, setIsLoadingPrevious] = useState(false);
 
   // messaging through socket.io (emitting message event - private)
@@ -38,6 +40,8 @@ export default function ChatArea({ params }: { params: Promise<{ username: strin
 
 
   // emitting message event and updating in the state
+
+
   function sendMessage(event: FormEvent<HTMLFormElement>) {
     // console.log(changeFriendsList.current, "value of ref")
     event.preventDefault()
@@ -46,7 +50,8 @@ export default function ChatArea({ params }: { params: Promise<{ username: strin
       startTransition(() => {
         socketObj.onMessage(sendingMessage, username);
         setMessages(prev => {
-          return [...prev, { sender: user, text: sendingMessage, time: new Date().toLocaleDateString("en-GB", {timeZone: "Asia/Kolkata"}), type: "sent" }]
+          // console.log(new Date().toLocaleDateString("en-GB", {timeZone: "Asia/Kolkata"}))
+          return [...prev, { sender: user, text: sendingMessage, time: new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }).replaceAll("/", "-"), type: "sent" }]
         })
         if (changeFriendsList.current) {
           socketObj.updateFriendsList()
@@ -54,6 +59,7 @@ export default function ChatArea({ params }: { params: Promise<{ username: strin
         }
       })
       messageRef.current.value = ""
+      setScrollToggle(prev => !prev)
     }
   }
 
@@ -64,19 +70,35 @@ export default function ChatArea({ params }: { params: Promise<{ username: strin
     (async function () {
       await getPreviousMsgs(loadedCountRef.current);
     })();
-    socket.on("send-message", ({ content, from, to, date }: { content: string, from: string, to: string, date: string }) => {
+    const handler = ({ content, from, to, date }: { content: string, from: string, to: string, date: string }) => {
       console.log("received")
       startTransition(() => {
         if (from === username) {
           setMessages(prev => {
             return [...prev, { sender: from, text: content, time: date, type: "received" }]
           })
+          setScrollToggle(prev => {
+            return !prev
+          })
         } else {
           socketObj.updateFriendsList()
         }
       })
-    })
+    }
+    socket.on("send-message", handler)
+    // return socket.off("send-message", handler)
   }, [])
+
+
+  //scrolling to bottom functionality
+  useEffect(() => {
+    if (container.current) {
+      
+      container.current.scrollTop = container.current.scrollHeight - container.current.clientHeight;
+      // container.current.scrollTop = container.current.scrollHeight;
+    }
+  }, [scrollToggle])
+
 
   async function getPreviousMsgs(loadedMsgsCount: number) {
     startTransition(async () => {
@@ -102,10 +124,11 @@ export default function ChatArea({ params }: { params: Promise<{ username: strin
 
 
   const checkConnection: messagesType[] = [
-    { sender: user, text: "ssh establish --node-77", time: new Date().toLocaleDateString("en-GB", {timeZone: "Asia/Kolkata"}).replaceAll("/", "-"), type: "sent" },
+    { sender: user, text: "ssh establish --node-77", time: new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }).replaceAll("/", "-"), type: "sent" },
     { sender: username, text: "Connection accepted. Handshake 0xCC4. How can I help?", time: new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }).replaceAll("/", "-"), type: "received" },
     { sender: user, text: "grep --source 'ProductFinder' error logs", time: new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }).replaceAll("/", "-"), type: "sent" },
   ];
+
 
   if (user === username) {
     return <UserNotFound searchTerm={user} />
@@ -117,7 +140,7 @@ export default function ChatArea({ params }: { params: Promise<{ username: strin
         <span className="connection-info"> CONNECTED: {username} [192.168.1.77]</span>
         <span className="latency">LATENCY: 14ms</span>
       </header>
-      <div className="message-stream">
+      <div className="message-stream" ref={container}>
         {checkConnection.map((msg, i) => (
           <div key={i} className={`log-entry ${msg.type}`}>
             <span className="log-time">[{msg.time}]</span>

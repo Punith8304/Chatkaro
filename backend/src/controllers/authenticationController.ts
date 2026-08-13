@@ -28,7 +28,7 @@ export const loginController = async (req: Request, res: Response) => {
                 login: true
             }
         }
-        res.json({ ...userExists, status: 200 })
+        return res.json({ ...userExists, status: 200 })
         // {userExists: false, status: 200} if no user
         // {userExists: true, userLogged: true | false, user: userName} if user exists and after checking password
     } catch (error) {
@@ -52,7 +52,7 @@ export const signUpController = async (req: Request, res: Response) => {
             userName: userName,
             login: true
         }
-        res.json({ status: 200, userLogged: true, createdUser: { userName } })
+        return res.json({ status: 200, userLogged: true, createdUser: { userName } })
 
         // if user exists {status: 400, userExists: true, userName}
         // if successful {status: 200, login: true, createdUser: {userName}}
@@ -67,7 +67,7 @@ export const checkAuthentication = async (req: Request, res: Response) => {
     const user = req.session.user
     try {
         console.log(user)
-        if (user) {
+        if(user) {
             return res.json({ status: 200, user: { login: true, userName: user?.userName } })
         }
         res.json({ status: 401, user: { login: false, userName: "" } })
@@ -82,11 +82,13 @@ export const checkAuthentication = async (req: Request, res: Response) => {
 export const logout = async (req: Request, res: Response) => {
     try {
         req.session.destroy((error) => {
-            return res.status(406).json({logout: false})
+            if (error) {
+                return res.status(406).json({ logout: false })
+            }
         });
-        res.status(200).json({logout: true})
-    } catch(error) {
+        res.status(200).json({ logout: true })
+    } catch (error) {
         console.log(error)
-        res.status(406).json({logout: false})
+        res.status(406).json({ logout: false })
     }
 }

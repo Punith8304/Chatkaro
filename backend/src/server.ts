@@ -31,7 +31,8 @@ app.use(cors({
     optionsSuccessStatus: 200
 }))
 
-await connectDB()
+
+connectDB().then(() => console.log("connected successfully to database")).catch(error => console.log(error))
 
 
 

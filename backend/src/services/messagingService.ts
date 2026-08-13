@@ -33,7 +33,7 @@ export const sendMessage = async ({ sender, receiver, message }: msgDetailsType)
                 chatHistory: [{
                     sender: sender,
                     message: message,
-                    date: new Date().toLocaleDateString("en-GB", {timeZone: "Asia/Kolkata"})
+                    date: (new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }).replaceAll("/", "-"))
                 }]
             })
             // console.log({ section: "sending messages", status: true })
@@ -44,7 +44,7 @@ export const sendMessage = async ({ sender, receiver, message }: msgDetailsType)
         const result = await chatModel.updateOne({ users: { $all: [sender, receiver] } },
             {
                 $push: {
-                    chatHistory: { sender: sender, message: message, read: false, date: new Date().toLocaleDateString("en-IN") }
+                    chatHistory: { sender: sender, message: message, read: false, date: (new Date().toLocaleDateString("en-GB").replaceAll("/", "-")) }
                 }
             }
         )
@@ -81,15 +81,42 @@ export const getChat = async ({ sender, receiver, loadedMsgsCount }: getChatType
     try {
         await chatModel.updateOne({ users: { $all: [sender, receiver] } }, { $set: { 'chatHistory.$[x].read': true } }, { arrayFilters: [{ "x.sender": receiver }] });
 
-        let chatHistory = (await chatModel.findOne(
-            { users: { $all: [sender, receiver] } }
-            // { chatHistory: { $slice: [start, end] } }
-        ));
-        // let start = chatHistoryLength -
-        // console.log({ section: "getting chat", value: chatHistory })
-        if (chatHistory) {
-            const length = chatHistory.chatHistory.length
-            return chatHistory.chatHistory.slice(length - loadedMsgsCount - 30, length - loadedMsgsCount) as chatMessage[]
+        // let chatHistory = (await chatModel.findOne(
+        //     { users: { $all: [sender, receiver] } }
+        //     // { chatHistory: { $slice: [start, end] } }
+        // ));
+        // // let start = chatHistoryLength -
+        // // console.log({ section: "getting chat", value: chatHistory })
+        // if (chatHistory) {
+        //     const length = chatHistory.chatHistory.length
+        //     console.log(length, loadedMsgsCount)
+        //     return chatHistory.chatHistory.slice(length - loadedMsgsCount - 30, length - loadedMsgsCount) as chatMessage[]
+        // }
+        let chatHistory = (await chatModel.aggregate([
+            {
+                $match: {
+                    users: {
+                        $all: [sender, receiver]
+                    }
+                }
+            },
+            {
+                $project: {
+                    size: {
+                        $size: ["$chatHistory"]
+                    },
+                    chat: {
+                        $slice: ["$chatHistory", -30 - loadedMsgsCount]
+                    }
+                }
+            }
+        ]))
+        
+        if(chatHistory) {
+            const history = chatHistory[0]
+            // console.log(loadedMsgsCount, -30-loadedMsgsCount, history.size, history.size-loadedMsgsCount, "messages --prev")
+            const upto = Math.min(history.size - loadedMsgsCount, 30)
+            return history.chat.slice(0, upto) as chatMessage[]
         }
         return []
     } catch (error) {
